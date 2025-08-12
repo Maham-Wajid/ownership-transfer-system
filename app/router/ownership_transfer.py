@@ -1,4 +1,3 @@
-# routers/ownership_transfer.py
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.schemas.transfer_initiate import OwnershipTransferInitiateRequest

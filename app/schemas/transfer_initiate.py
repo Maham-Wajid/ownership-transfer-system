@@ -10,9 +10,14 @@ class CurrentOwnerTransfer(BaseModel):
 
 class NewOwnerData(BaseModel):
     full_name: str
-    emirates_id: str = Field(..., pattern=r"^784-\d{4}-\d{7}-\d{1}$")
+    emirates_id: Optional[str] = Field(
+        default=None,
+        pattern=r'^784-\d{4}-\d{7}-\d{1}$'
+    )
     phone: Optional[str]
     owner_type: Literal["individual", "corporate"]
+    trade_license_number: Optional[str]
+    company_name: Optional[str]
 
 class NewOwnerTransfer(BaseModel):
     owner_data: NewOwnerData

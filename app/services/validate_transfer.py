@@ -19,12 +19,16 @@ async def simulate_or_fetch_owner_id(session: AsyncSession, owner_data) -> UUID:
     if owner_data.owner_type == "individual":
         query = select(Owner).where(Owner.emirates_id == owner_data.emirates_id)
     else:
-        query = select(Owner).where(Owner.trade_license_number == owner_data.trade_license_number)
+        query = select(Owner).where(
+            Owner.trade_license_number == owner_data.trade_license_number
+        )
 
     result = await session.execute(query)
     existing = result.scalars().first()
 
-    return existing.owner_id if existing else UUID("00000000-0000-0000-0000-000000000000") 
+    return (
+        existing.owner_id if existing else UUID("00000000-0000-0000-0000-000000000000")
+    )
 
 
 # Utility: get active ownership (used in validation and logic)
@@ -34,14 +38,16 @@ async def get_active_ownership(session: AsyncSession, unit_id: UUID, owner_id: U
             OwnershipHistory.unit_id == unit_id,
             OwnershipHistory.owner_id == owner_id,
             OwnershipHistory.end_date.is_(None),
-            OwnershipHistory.deleted_at.is_(None)
+            OwnershipHistory.deleted_at.is_(None),
         )
     )
     return result.scalars().first()
 
 
 # Main validation function
-async def validate_transfer(payload: OwnershipTransferInitiateRequest, db: AsyncSession):
+async def validate_transfer(
+    payload: OwnershipTransferInitiateRequest, db: AsyncSession
+):
     errors = []
     suggestions = []
 
@@ -59,7 +65,9 @@ async def validate_transfer(payload: OwnershipTransferInitiateRequest, db: Async
     total_in = sum(o.ownership_percentage for o in new_owners)
 
     if round(total_out, 2) != round(total_in, 2):
-        errors.append("New owners' percentages do not match current owners' transfer percentages.")
+        errors.append(
+            "New owners' percentages do not match current owners' transfer percentages."
+        )
         suggestions.append("Ensure transfer in = transfer out (e.g., 60% → 60%)")
 
     if total_out > 100:
@@ -75,7 +83,9 @@ async def validate_transfer(payload: OwnershipTransferInitiateRequest, db: Async
             errors.append(f"Owner {owner.owner_id} does not currently own this unit.")
             suggestions.append("Check `ownership_history` for active record.")
         elif active_record.ownership_percentage < owner.transfer_percentage:
-            errors.append(f"Owner {owner.owner_id} owns only {active_record.ownership_percentage}%, trying to transfer {owner.transfer_percentage}%.")
+            errors.append(
+                f"Owner {owner.owner_id} owns only {active_record.ownership_percentage}%, trying to transfer {owner.transfer_percentage}%."
+            )
             suggestions.append("Correct transfer percentage or adjust owner list.")
 
     # -----------------------------
@@ -97,9 +107,19 @@ async def validate_transfer(payload: OwnershipTransferInitiateRequest, db: Async
             existing = await get_active_ownership(db, unit_id, new_owner_id)
             if existing:
                 combined = float(existing.ownership_percentage) + float(new_percentage)
-                if combined > 100.0:
-                    errors.append(f"{data.full_name} already owns {existing.ownership_percentage}%, cannot receive additional {new_percentage}% (would exceed 100%).")
-                    suggestions.append("Adjust new ownership percentage.")
+                # Skip "already owns" check if this owner is also transferring out in current_owners
+                if existing and all(
+                    co.owner_id != new_owner_id for co in current_owners
+                ):
+                    combined = float(existing.ownership_percentage) + float(
+                        new_percentage
+                    )
+                    if combined > 100.0:
+                        errors.append(
+                            f"{data.full_name} already owns {existing.ownership_percentage}%, "
+                            f"cannot receive additional {new_percentage}% (would exceed 100%)."
+                        )
+                        suggestions.append("Adjust new ownership percentage.")
 
     # -----------------------------
     # 4. Validate logical transfer dates
@@ -107,7 +127,9 @@ async def validate_transfer(payload: OwnershipTransferInitiateRequest, db: Async
     for owner in current_owners:
         active_record = await get_active_ownership(db, unit_id, owner.owner_id)
         if active_record and transfer_date < active_record.start_date:
-            errors.append(f"Transfer date {transfer_date} is before ownership start date for owner {owner.owner_id}.")
+            errors.append(
+                f"Transfer date {transfer_date} is before ownership start date for owner {owner.owner_id}."
+            )
             suggestions.append("Use a transfer date after ownership starts.")
 
     # -----------------------------
@@ -115,14 +137,12 @@ async def validate_transfer(payload: OwnershipTransferInitiateRequest, db: Async
     # -----------------------------
     if transfer_type in ["purchase", "court_order", "inheritance", "corporate_res"]:
         if not documents or len(documents) == 0:
-            errors.append(f"Transfer type '{transfer_type}' requires legal documentation.")
+            errors.append(
+                f"Transfer type '{transfer_type}' requires legal documentation."
+            )
             suggestions.append("Attach at least one legal document.")
 
     # -----------------------------
     # 6. Final result
     # -----------------------------
-    return {
-        "is_valid": len(errors) == 0,
-        "errors": errors,
-        "suggestions": suggestions
-    }
+    return {"is_valid": len(errors) == 0, "errors": errors, "suggestions": suggestions}
