@@ -76,14 +76,27 @@ docker exec -it ownership-transfer-system alembic upgrade head
 
 ## 🔌 API Endpoints
 
-### 1. POST `/api/v1/ownership/transfers/initiate`
+### Ownership Transfer
+``` POST /api/v1/ownership/transfers/initiate ```
 Handles ownership transfer execution with all business validations, audit logging, and caching.
 
-### 2. POST `/api/v1/ownership/validate-transfer`
+``` POST /api/v1/ownership/validate-transfer ```
 Dry-run validation endpoint that checks transfer payload and returns errors/suggestions without committing changes.
 
-### 3. GET `/api/v1/owners/{owner_id}/portfolio`
-Returns a detailed summary of an owner's ownerships, including value estimations, joint ownerships, and transfer history.
+### Portfolio
+``` GET /api/v1/owners/{owner_id}/portfolio ```
+Returns owner portfolio summary with estimated values, joint owners, holding days, and ROI.
+Cached in Redis for performance.
+
+### Joint Ownership Manager
+``` POST /api/v1/joint/split ```
+Splits one owner’s share into multiple owners’ shares.
+
+``` POST /api/v1/joint/consolidate ```
+Consolidates multiple owners’ shares into a single owner.
+
+``` POST /api/v1/joint/redistribute ```
+Redistributes shares among existing owners (validation updated to allow same-owner redistribution).
 
 ---
 
@@ -116,8 +129,14 @@ Used to cache:
 - Ownership validation results
 
 Cache keys follow the structure:
-- `owner:{owner_id}:portfolio`
-- `transfer:{id}:status`
+- Keys used:
+``` owner:portfolio:{owner_id}:{filters} – Cached portfolio response ```
+``` transfer:status:{transfer_id} – Transfer processing status ```
+``` validation:{hash} – Cached validation results ```
+
+- Cache invalidation:
+Portfolio cache is cleared for affected owners on every transfer
+Transfer status expires after 1 hour
 
 ---
 
@@ -162,5 +181,5 @@ GitHub: [@Maham-Wajid](https://github.com/Maham-Wajid)
 
 - [x] Task 1 – Database schema + migrations + validations
 - [x] Task 2 – API endpoints with business logic
-- [ ] Task 3 – Joint ownership, inheritance, corporate handling
+- [x] Task 3 – Joint ownership handling (split, consolidate, redistribute)
 - [ ] Task 4 – Advanced queries for audit and analytics
