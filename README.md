@@ -63,13 +63,13 @@ docker-compose up --build
 To generate a new migration:
 
 ```bash
-docker exec -it ownership-transfer-system alembic revision --autogenerate -m "Your message"
+docker-compose exec -it ownership-transfer-system alembic revision --autogenerate -m "Your message"
 ```
 
 To apply migrations:
 
 ```bash
-docker exec -it ownership-transfer-system alembic upgrade head
+docker-compose exec -it ownership-transfer-system alembic upgrade head
 ```
 
 ---
@@ -96,7 +96,7 @@ Splits one owner’s share into multiple owners’ shares.
 Consolidates multiple owners’ shares into a single owner.
 
 ``` POST /api/v1/joint/redistribute ```
-Redistributes shares among existing owners (validation updated to allow same-owner redistribution).
+Redistributes shares among existing owners.
 
 ---
 
@@ -131,6 +131,8 @@ Used to cache:
 Cache keys follow the structure:
 - Keys used:
 ``` owner:portfolio:{owner_id}:{filters} – Cached portfolio response ```
+> **Note:** `{filters}` represents any filter parameters applied to the portfolio endpoint, such as `property_type`, `status`, or `date_range`. These are typically encoded as a query string (e.g., `property_type=apartment&status=active`). If no filters are used, this part is left empty or set to `all`.
+
 ``` transfer:status:{transfer_id} – Transfer processing status ```
 ``` validation:{hash} – Cached validation results ```
 
